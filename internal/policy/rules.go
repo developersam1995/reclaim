@@ -180,6 +180,8 @@ func DefaultRules() []Rule {
 		{ID: "system.containers", Space: space.System, Label: "Container engine (can mount any folder; root-equivalent)",
 			Sockets: []string{"/var/run/docker.sock", "/run/docker.sock", "$XDG_RUNTIME_DIR/docker.sock",
 				"$XDG_RUNTIME_DIR/podman/podman.sock", "/run/podman/podman.sock", "/run/containerd/containerd.sock"}},
+		{ID: "system.nix-daemon", Space: space.System, Label: "Nix daemon (downloads and builds outside the agent session)",
+			Sockets: []string{"/nix/var/nix/daemon-socket/**"}},
 		{ID: "system.terminal-mux", Space: space.System, Label: "Terminal multiplexer (runs commands outside the agent session)",
 			Sockets: []string{"/tmp/tmux-*/**", "/run/screen/**", "/tmp/screens/**"}},
 		{ID: "system.editor-ipc", Space: space.System, Label: "Editor control socket (opens terminals outside the agent session)",

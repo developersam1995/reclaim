@@ -159,8 +159,8 @@ Rule layers, evaluated in order; first match wins within the ordered list:
 6. **System** — shell startup files, autostart/systemd units, user-level
    installed software (`~/.local/bin`, site-packages, …), tool configs that
    execute code (`~/.gitconfig`, editor configs), system dirs, and control
-   sockets of out-of-session daemons (D-Bus, systemd, Docker, tmux/screen,
-   editor IPC) — connecting to them lets an agent act outside its session.
+   sockets of out-of-session daemons (D-Bus, systemd, Docker, nix-daemon,
+   tmux/screen, editor IPC) — connecting to them lets an agent act outside its session.
 7. **Project** — project roots, developer toolchains & caches, `/tmp`.
 8. **Home** — everything else under `$HOME`, plus `/media`, `/mnt`.
 9. **Ambient** — everything else.

@@ -29,6 +29,46 @@ go build -o bin/reclaim ./cmd/reclaim
 bin/reclaim doctor          # checks kernel support, tools, snaps on PATH
 ```
 
+### NixOS
+
+`nix/` is a NixOS module that installs Reclaim together with Claude Code, git
+and vim. Tested on NixOS 26.11 with Xfce.
+
+1. Download the source next to your system configuration:
+
+   ```sh
+   curl -L https://github.com/developersam1995/reclaim/archive/main.tar.gz | sudo tar xz -C /etc/nixos
+   ```
+
+2. In `/etc/nixos/configuration.nix`, add one line to the `imports` list near
+   the top:
+
+   ```nix
+   imports =
+     [ # Include the results of the hardware scan.
+       ./hardware-configuration.nix
+       ./reclaim-main/nix
+     ];
+   ```
+
+3. Rebuild, then check the machine:
+
+   ```sh
+   sudo nixos-rebuild switch
+   reclaim doctor
+   ```
+
+4. Start Claude Code from the folder you want to work in:
+
+   ```sh
+   reclaim run --quiet -- claude
+   ```
+
+`--quiet` keeps Reclaim's own messages from being printed over Claude's screen;
+prompts still arrive as desktop dialogs, or in `reclaim ui` if it is open.
+Typing only `claude` starts it without Reclaim. To update, repeat steps 1 and
+3. To undo a rebuild, run `sudo nixos-rebuild switch --rollback`.
+
 ## Use
 
 First time? `demo/demo.sh` runs a guided tour in a throwaway sandbox (see
@@ -73,7 +113,7 @@ desktop notifications and dialogs (or in `reclaim ui` if it is open).
 | Remote | SSH, databases, cloud CLIs, any non-local network | connect listen write | sliding 15m | medium; **high** for a never-seen target |
 | Vault | SSH/GPG keys & agents, keyrings, cloud/DB creds, browser profiles, `.env` outside the project | read write exec connect | **fixed** 2m or allow-once | high (medium once a target is known) |
 | Home | personal files outside the project | read write list exec | sliding 10m | medium |
-| System | shell startup, autostart, installed software, `/etc`, D-Bus, docker, tmux | write connect (reads are free) | **fixed** 5m or allow-once | high |
+| System | shell startup, autostart, installed software, `/etc`, D-Bus, docker, nix-daemon, tmux | write connect (reads are free) | **fixed** 5m or allow-once | high |
 | Device | camera, mic, keyboard input, screen, display server | read write connect | **fixed** 10m or allow-once | high |
 
 Run `reclaim policy --rules` for the full rule list, or `reclaim explain PATH`
@@ -115,6 +155,7 @@ internal/supervisor    `reclaim run`: seccomp filter, /proc decoding, lease cach
 internal/daemon        leases, prompts, friction, audit, persistence
 internal/ui            console (reclaim ui) and status rendering
 internal/{lease,friction,audit,notify,client,protocol,config}
+nix                    NixOS module and package
 docs/ARCHITECTURE.md   design and contracts
 test/e2e               real sessions against a real daemon
 ```

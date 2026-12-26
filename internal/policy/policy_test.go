@@ -188,6 +188,7 @@ func TestSockets(t *testing.T) {
 		{"/run/user/1000/wayland-0", space.Device},
 		{"/tmp/.X11-unix/X0", space.Device},
 		{"/var/run/docker.sock", space.System},
+		{"/nix/var/nix/daemon-socket/socket", space.System},
 		{"/var/run/postgresql/.s.PGSQL.5432", space.Ambient},
 		{"/run/user/1000/reclaim/reclaimd.sock", space.Control},
 		{"/home/u/.ssh/cm-host-22", space.Remote},
