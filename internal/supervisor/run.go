@@ -140,7 +140,6 @@ func run(ctx context.Context, opts Options) (int, error) {
 	if _, err := exec.LookPath(opts.Command[0]); err != nil {
 		return 127, err
 	}
-	s.warnSnaps()
 
 	// Daemon first: fail closed if it cannot be reached.
 	started, err := client.EnsureDaemon(opts.Paths, opts.Exe, 5*time.Second)
@@ -230,28 +229,6 @@ func run(ctx context.Context, opts Options) (int, error) {
 			s.disconnect()
 			return exitCode, nil
 		}
-	}
-}
-
-func (s *session) warnSnaps() {
-	var snaps []string
-	for _, dir := range strings.Split(os.Getenv("PATH"), ":") {
-		if dir != "/snap/bin" {
-			continue
-		}
-		entries, err := os.ReadDir(dir)
-		if err != nil {
-			continue
-		}
-		for _, e := range entries {
-			snaps = append(snaps, e.Name())
-		}
-	}
-	if len(snaps) > 0 && !s.opts.Quiet {
-		if len(snaps) > 8 {
-			snaps = append(snaps[:8], "…")
-		}
-		s.logf("note: snap-packaged commands cannot run inside a supervised session (%s); install non-snap builds to use them", strings.Join(snaps, ", "))
 	}
 }
 

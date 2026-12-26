@@ -13,6 +13,7 @@ type cachedLease struct {
 	info     protocol.LeaseInfo
 	lastUsed time.Time // local, wall clock
 	used     bool      // at least one gated use since it opened
+	noticed  bool      // the user knows why it is open; see reuseNotice
 	targets  map[string]bool
 }
 
@@ -106,6 +107,38 @@ func (c *leaseCache) isOpenLocked(l *cachedLease) bool {
 		exp = l.info.HoldUntil
 	}
 	return now.Before(exp)
+}
+
+// noNotice marks sp's lease as one the user already knows about, because they
+// opened it during this session.
+func (c *leaseCache) noNotice(sp space.Space) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if l, ok := c.leases[sp]; ok {
+		l.noticed = true
+	}
+}
+
+// reuseNotice explains, once per lease, why an operation on sp went through
+// without a prompt: the lease was already open when this session first needed
+// it. Leases opened automatically at launch need no explanation.
+func (c *leaseCache) reuseNotice(sp space.Space) (string, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	l, ok := c.leases[sp]
+	if !ok || l.noticed || l.info.Source == protocol.SourceLaunch {
+		return "", false
+	}
+	l.noticed = true
+	now := c.now()
+	if l.info.HoldUntil.After(now) {
+		return sp.Title() + " is open because you are holding it (until " + l.info.HoldUntil.Local().Format("15:04") + ")", true
+	}
+	closes := "after " + space.HumanDuration(l.info.TTL.D()) + " unused"
+	if l.info.Kind != string(space.Sliding) {
+		closes = "in " + space.HumanDuration(l.info.ExpiresAt.Sub(now))
+	}
+	return sp.Title() + " is still open from your earlier yes (closes " + closes + ", or now with 'reclaim now')", true
 }
 
 // touch records a use of sp; returns (firstUse, newTarget).

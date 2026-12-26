@@ -179,6 +179,11 @@ func (s *session) decodePaths(mem *procfs.Mem, call seccomp.Call, tid, tgid int)
 		}
 		res := s.classif.ClassifyPath(policy.PathTarget{Lexical: info.Lexical, Resolved: info.Resolved, SelfPID: tgid})
 		parts = append(parts, res.Display)
+		if op == space.OpExec && info.Exists && isSnap(info.Lexical, info.Resolved) {
+			if _, seen := s.snapWarn.LoadOrStore(info.Lexical, struct{}{}); !seen {
+				s.warnf("%s is a snap app, and those cannot run under Reclaim; install a non-snap version to use it here", res.Display)
+			}
+		}
 		t := target{res: res, op: op}
 		switch {
 		case res.Space == space.Control:
@@ -202,6 +207,12 @@ func (s *session) decodePaths(mem *procfs.Mem, call seccomp.Call, tid, tgid int)
 		}
 	}
 	return targets, text, nil
+}
+
+// isSnap reports whether executing the path goes through snap-confine, which
+// is setuid and therefore cannot work inside a session.
+func isSnap(lexical, resolved string) bool {
+	return strings.HasPrefix(lexical, "/snap/bin/") || resolved == "/usr/bin/snap" && lexical != resolved
 }
 
 func isExclusive(call seccomp.Call) bool {
@@ -250,6 +261,9 @@ func (s *session) decide(n seccomp.Notif, tgid int, call seccomp.Call, targets [
 		return
 	}
 	if _, open := s.cache.open(pick.res.Space); open {
+		if why, ok := s.cache.reuseNotice(pick.res.Space); ok {
+			s.logf("not asking: %s", why)
+		}
 		s.cont(n.ID)
 		return
 	}
@@ -262,11 +276,6 @@ func (s *session) decide(n seccomp.Notif, tgid int, call seccomp.Call, targets [
 		}
 		return
 	}
-	if call.Name == "execve" && strings.HasPrefix(pick.res.Key, "/snap/") {
-		if _, seen := s.snapWarn.LoadOrStore(pick.res.Key, struct{}{}); !seen {
-			s.warnf("%s is a snap and cannot run inside a supervised session", pick.res.Display)
-		}
-	}
 	dec := s.ask(n, tgid, pick, syscallText)
 	if !seccomp.IDValid(s.notifyFD, n.ID) {
 		return
@@ -275,6 +284,7 @@ func (s *session) decide(n seccomp.Notif, tgid int, call seccomp.Call, targets [
 		if dec.Lease != nil {
 			s.cache.apply(protocol.LeaseUpdate{Lease: *dec.Lease, Open: true})
 			s.cache.touch(pick.res.Space, pick.res.Key)
+			s.cache.noNotice(pick.res.Space)
 		}
 		s.cont(n.ID)
 		return

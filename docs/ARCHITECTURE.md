@@ -47,9 +47,9 @@ Why this satisfies PRD 4.1:
 Unprivileged seccomp requires `PR_SET_NO_NEW_PRIVS` on the session, which
 disables setuid/file-capability execs. Snap-packaged tools (`snap-confine` is
 setuid) therefore cannot run inside a session; on this machine that includes
-`docker`, `uv` and `firefox` from `/snap/bin`. `reclaim run` warns at launch
-about snap commands found on PATH, and a trapped exec of `/snap/bin/*` fails
-with a clear message instead of snap-confine's. Install the non-snap builds
+`docker`, `uv` and `firefox` from `/snap/bin`. When the agent tries to run one,
+Reclaim says why it is about to fail; `reclaim doctor` lists the snaps found on
+PATH. Install the non-snap builds
 (apt docker-ce, the `uv` installer) to use them under Reclaim.
 
 ### Why the supervisor is the launcher, not the daemon

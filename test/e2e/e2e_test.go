@@ -211,6 +211,24 @@ func TestHomeTimeoutAndAudit(t *testing.T) {
 	}
 }
 
+func TestReuseIsExplained(t *testing.T) {
+	e := newEnv(t)
+	const notice = "still open from your earlier yes"
+	out, _ := e.run(`cat ~/Documents/notes.txt; cat ~/Documents/notes.txt`)
+	p := e.waitPrompt()
+	time.Sleep(p.ArmDelay.D() + 200*time.Millisecond)
+	if b, err := e.cmd("approve", p.ID).CombinedOutput(); err != nil {
+		t.Fatalf("approve: %v\n%s", err, b)
+	}
+	if s := <-out; strings.Count(s, "personal") != 2 || strings.Contains(s, notice) || strings.Contains(s, "snap") {
+		t.Fatalf("first session:\n%s", s)
+	}
+	out, _ = e.run(`cat ~/Documents/notes.txt; cat ~/Documents/notes.txt`)
+	if s := <-out; strings.Count(s, "personal") != 2 || strings.Count(s, notice) != 1 || strings.Contains(s, "paused") {
+		t.Fatalf("second session:\n%s", s)
+	}
+}
+
 func TestObserveAndControlPlane(t *testing.T) {
 	e := newEnv(t)
 	out, _ := e.run(`cat ~/.ssh/id_ed25519 && echo; echo observe-exit=$?`, "--observe")
