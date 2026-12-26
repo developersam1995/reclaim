@@ -63,6 +63,7 @@ type session struct {
 	snapWarn sync.Map
 	shimSock int
 
+	touchMu   sync.Mutex
 	connMu    sync.Mutex
 	conn      *client.Conn
 	sessionID string
@@ -400,6 +401,7 @@ func (s *session) current() (*client.Conn, bool) {
 }
 
 func (s *session) disconnect() {
+	s.sendTouches() // short commands end before the first periodic report
 	s.connMu.Lock()
 	c := s.conn
 	s.connected = false
@@ -476,17 +478,22 @@ func (s *session) touchLoop(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
+			s.sendTouches()
 		}
-		used, cur := s.cache.flush()
-		if len(used) == 0 && cur == "" {
-			continue
-		}
-		if len(used) == 0 {
-			continue
-		}
-		if conn, ok := s.current(); ok {
-			_ = conn.Send(protocol.TypeTouch, protocol.Touch{AgentID: s.agentID, Used: used, Current: cur})
-		}
+	}
+}
+
+// sendTouches reports lease usage since the last report. touchMu keeps the
+// final report in disconnect from closing the connection under a periodic one.
+func (s *session) sendTouches() {
+	s.touchMu.Lock()
+	defer s.touchMu.Unlock()
+	used, cur := s.cache.flush()
+	if len(used) == 0 {
+		return
+	}
+	if conn, ok := s.current(); ok {
+		_ = conn.Send(protocol.TypeTouch, protocol.Touch{AgentID: s.agentID, Used: used, Current: cur})
 	}
 }
 

@@ -229,6 +229,42 @@ func TestReuseIsExplained(t *testing.T) {
 	}
 }
 
+// A command that ends before the periodic usage report still restarts the
+// clock of a lease it used.
+func TestShortCommandExtendsLease(t *testing.T) {
+	e := newEnv(t)
+	out, _ := e.run(`cat ~/Documents/notes.txt`)
+	p := e.waitPrompt()
+	time.Sleep(p.ArmDelay.D() + 200*time.Millisecond)
+	if b, err := e.cmd("approve", p.ID).CombinedOutput(); err != nil {
+		t.Fatalf("approve: %v\n%s", err, b)
+	}
+	<-out
+	lastUsed := func() time.Time {
+		for _, l := range e.status().Leases {
+			if l.Space == "home" {
+				return l.LastUsed
+			}
+		}
+		t.Fatal("home lease is not open")
+		return time.Time{}
+	}
+	before := lastUsed()
+	time.Sleep(time.Second)
+	reused := time.Now()
+	out, _ = e.run(`cat ~/Documents/notes.txt`)
+	if s := <-out; !strings.Contains(s, "personal") {
+		t.Fatalf("reuse:\n%s", s)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for lastUsed().Before(reused) {
+		if time.Now().After(deadline) {
+			t.Fatalf("last used %v (was %v before), want after %v", lastUsed(), before, reused)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
 func TestObserveAndControlPlane(t *testing.T) {
 	e := newEnv(t)
 	out, _ := e.run(`cat ~/.ssh/id_ed25519 && echo; echo observe-exit=$?`, "--observe")
